@@ -2,11 +2,22 @@
 
 Eine Fachabteilung stellt eine Frage in normaler Sprache und erhält eine geprüfte Statistik, ohne SQL- oder API-Kenntnisse.
 
-**[Demo ausprobieren](https://radmaneshibabak-dot.github.io/Prompt2Report/)** (geführt, mit vorab erzeugten Ergebnissen)
+**[Demo ausprobieren](https://radmaneshibabak-dot.github.io/Prompt2Report/)** (geführte Beispiele ohne Code; eigene Fragen live mit Zugangscode, wenn eingeschaltet)
 
 **Alle Daten sind fiktiv.** Stand: 29.12.2026, in Arbeit.
 
-## Ablauf
+## Live-Variante im Web
+
+Webseite (GitHub Pages) → Cloudflare Worker → vier Agenten (Claude API) → Ergebnis mit Diagramm, Tabelle und SQL-Abfrage
+
+- SQL läuft auf einer Kopie der Testdaten (Cloudflare D1, SQLite), nicht direkt auf Azure SQL
+- Temperaturen kommen aus der Postman-Mock-API
+- 3 Versuche je Zugangscode
+- Nur einzelne lesende SQL-Abfragen sind erlaubt
+- API-Schlüssel und Mock-Adresse liegen als Variablen bei Cloudflare, nicht im Code
+- Ein Schalter (`MODUS`) schaltet die Live-Abfrage ein (B) oder aus (C)
+
+## Ablauf mit Azure SQL und Power BI
 
 1. Frage in normaler Sprache
 2. Agent 1 (Steuerung): prüft die Frage und plant die Daten
@@ -20,15 +31,15 @@ Eine Fachabteilung stellt eine Frage in normaler Sprache und erhält eine geprü
 ## Was funktioniert
 
 - Azure SQL mit 50 fiktiven Kunden und 600 Monatswerten
-- Nur-Lese-Benutzer für die Abfragen
+- Nur-Lese-Benutzer für die Abfragen in Azure SQL
 - Power-BI-Modell, Bericht und Dashboard
-- Vier Agenten, einzeln getestet
-- Die Kette einmal Schritt für Schritt von Hand durchgespielt
+- Automatische Verkettung der vier Agenten
+- Eigene Fragen live auf der Webseite, mit begrenztem Zugang
 
 ## Was noch offen ist
 
-- Automatische Verkettung der Agenten
-- Eigene Fragen live auf der Webseite, mit begrenztem Zugang
+- Live-Abfrage direkt auf Azure SQL
+- Eingebetteter Power-BI-Bericht auf der Webseite
 
 ## Beispiel
 
@@ -57,9 +68,7 @@ Anzahl Kunden = DISTINCTCOUNT(Analyse[Kunden_ID])
 ## Dateien
 
 - [SQL-Skript](sql/Prompt2Report_Datenbank.sql)
+- [Cloudflare Worker: Zugang und Agentenkette](worker/worker.js), mit den Agenten-Texten der Live-Variante (SQL für SQLite)
+- [Tabelle für die Zugangscodes](worker/tabelle.sql)
 - [Agent 2: SQL](agenten/Agent2_SQL.md)
 - [Agenten 1, 3 und 4](agenten/Agenten_1_3_4.md)
-
-## Mein Anteil
-
-Projektidee, Konten und Freigaben sowie den SQL-Agenten habe ich selbst erarbeitet. Bei den übrigen Agenten, der Einrichtung und der Dokumentation hat mich Claude (Anthropic) unterstützt.
