@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS codes (
+  code    TEXT PRIMARY KEY,
+  firma   TEXT NOT NULL,
+  benutzt INTEGER NOT NULL DEFAULT 0
+);
