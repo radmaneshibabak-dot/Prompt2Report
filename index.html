@@ -27,7 +27,7 @@ h1{margin:0;font-size:1.7rem}h2{font-size:1rem;margin:0 0 8px}
 </style>
 <h1>Prompt2Report</h1>
 <p class="sub">Eine Frage in normaler Sprache wird zur geprüften Statistik, ohne SQL- oder API-Kenntnisse.</p>
-<span class="tag">Geführte Demo · vorab erzeugte Ergebnisse · alle Daten fiktiv</span>
+<span class="tag" id="tag">Geführte Demo · vorab erzeugte Ergebnisse · alle Daten fiktiv</span>
 <style>.how{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:16px}.how p{margin:0 0 8px}.how ol{margin:0;padding-left:20px}</style>
 <div class="how">
 <p><b>Worum geht es?</b> Eine Fachabteilung braucht eine Statistik, kann aber kein SQL. Vier KI-Agenten übernehmen die Schritte dazwischen.</p>
@@ -35,7 +35,24 @@ h1{margin:0;font-size:1.7rem}h2{font-size:1rem;margin:0 0 8px}
 <ol><li>Tippe unten auf eine Frage.</li><li>Verfolge, was jeder Agent liefert.</li><li>Am Ende steht die Statistik mit Quelle.</li></ol>
 <p style="margin:8px 0 0"><b>Was das Projekt zeigt:</b> Azure SQL, API-Daten, Power BI mit DAX und die Arbeit mit KI-Agenten.</p>
 </div>
-<h2 style="margin-top:20px">Wähle eine Frage</h2>
+<style>.live{background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:14px;margin-top:16px}
+.live label{display:block;font-weight:600;margin:10px 0 4px}
+.live input,.live textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.live button{margin-top:12px;width:100%;font:inherit;font-weight:600;color:var(--card);background:var(--acc);border:0;border-radius:8px;padding:12px;cursor:pointer}
+.live button:disabled{opacity:.6;cursor:wait}</style>
+<section class="live" id="live" hidden>
+<h2>Eigene Frage stellen (live)</h2>
+<p class="note">Vier KI-Agenten beantworten deine Frage jetzt. Daten: Strom (Datenkopie, fiktiv) und Temperatur (Mock-API), Jahr 2026, Köln, Bonn, Düsseldorf. Bitte keine persönlichen Daten eingeben.</p>
+<form id="form">
+<label for="code">Zugangscode (3 Versuche)</label>
+<input id="code" required autocomplete="off" autocapitalize="characters" placeholder="P2R-…">
+<label for="frage">Deine Frage</label>
+<textarea id="frage" required maxlength="500" rows="3" placeholder="z. B. Wie hoch waren die Stromkosten je Stadt?"></textarea>
+<button id="senden" type="submit">Auswerten</button>
+</form>
+<div id="liveout" aria-live="polite"></div>
+</section>
+<h2 style="margin-top:20px" id="qs-titel">Wähle eine Frage</h2>
 <div class="qs" id="qs"></div>
 <style>
 .step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;animation:in .35s ease-out}
@@ -54,7 +71,7 @@ svg text{fill:var(--ink);font-size:12px}
 <div id="out" aria-live="polite"></div>
 <style>footer{margin-top:28px;color:var(--mute);font-size:.85rem;border-top:1px solid var(--line);padding-top:12px}</style>
 <footer>
-<p><b>So ist die Demo entstanden:</b> Die Agenten-Ausgaben wurden am 29.12.2026 mit Claude anhand der Agenten-Texte erzeugt und hier gespeichert. Die Seite fragt nichts live ab. Die Zahlen stammen aus den fiktiven Testdaten (50 Kunden, Jahr 2026); die Temperaturen kommen aus einer Mock-API.</p>
+<p><b>So ist die Demo entstanden:</b> Die Agenten-Ausgaben wurden am 29.12.2026 mit Claude anhand der Agenten-Texte erzeugt und hier gespeichert. Die vorbereiteten Fragen rufen nichts live ab. Die Live-Abfrage (wenn eingeschaltet) läuft über Cloudflare und die Claude-API auf einer Kopie der Testdaten, nicht direkt auf Azure SQL. Die Zahlen stammen aus den fiktiven Testdaten (50 Kunden, Jahr 2026); die Temperaturen kommen aus einer Mock-API.</p>
 <p>Ein Portfolio-Projekt von Babak Radmaneshi. SQL-Agent selbst geschrieben, übrige Umsetzung mit Unterstützung von Claude.</p>
 <p><a href="https://github.com/radmaneshibabak-dot/Prompt2Report" style="color:var(--acc)">Projektdateien auf GitHub</a></p>
 </footer>
@@ -144,6 +161,68 @@ Q.forEach(c=>{
   };
   qs.appendChild(b);
 });
+// Live-Teil: nur sichtbar, wenn der Schalter auf A oder B steht
+const API="https://prompt2report-zugang.radmaneshi-babak.workers.dev";
+const num=x=>typeof x==="number"?x.toLocaleString("de-DE",{maximumFractionDigits:2}):x;
+const feld=(z,name)=>Object.keys(z).find(k=>k.toLowerCase()===name);
+function balken(namen,werte,titel,farbe){
+const max=Math.max(...werte,1),hoehe=28;
+let s='<svg viewBox="0 0 360 '+namen.length*hoehe+'" role="img" aria-label="'+esc(titel)+'">';
+werte.forEach((v,i)=>{
+const y=i*hoehe,b=Math.max(v,0)/max*220;
+s+='<text x="0" y="'+(y+17)+'">'+esc(namen[i])+'</text><rect x="62" y="'+(y+5)+'" width="'+b+'" height="16" rx="3" fill="'+farbe+'"/><text x="'+(68+b)+'" y="'+(y+17)+'">'+esc(num(v))+'</text>';
+});
+return "<p class='note'>"+esc(titel)+"</p>"+s+"</svg>";
+}
+function tabelle(z){
+const k=Object.keys(z[0]);
+return "<div style='overflow-x:auto'>"+tbl(k.map(esc),z.map(r=>k.map(x=>esc(num(r[x])??"–"))))+"</div>";
+}
+function grafik(d){
+const z=d.zeilen||[];
+if(!z.length)return "";
+if(d.darstellung==="karte"){
+const w=Object.values(z[0]).find(v=>typeof v==="number");
+return w===undefined?tabelle(z):"<div class='big'>"+esc(num(w))+"</div>";
+}
+const m=feld(z[0],"monat");
+if(d.darstellung!=="monatsdiagramm"||!m)return tabelle(z);
+const s=feld(z[0],"stadt");
+const staedte=s?[...new Set(z.map(r=>r[s]))]:[null];
+const spalten=Object.keys(z[0]).filter(k=>k!==m&&k!==s&&typeof z[0][k]==="number");
+return staedte.map(st=>{
+const r=st===null?z:z.filter(x=>x[s]===st);
+const namen=r.map(x=>M2[Number(String(x[m]).split("-")[1]||x[m])-1]||x[m]);
+return spalten.map((k,i)=>balken(namen,r.map(x=>x[k]),(st?st+": ":"")+k.replace(/_/g," "),i?"var(--acc2)":"var(--acc)")).join("");
+}).join("")+"<details><summary>Als Tabelle</summary>"+tabelle(z)+"</details>";
+}
+const M2=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const karte=(wer,was,inhalt)=>"<section class='step'><div class='who'>"+wer+"</div><h2>"+was+"</h2>"+inhalt+"</section>";
+function zeige(d){
+if(d.status!=="ok")
+return karte("Ergebnis",d.status==="rueckfrage"?"Rückfrage":"Nicht beantwortbar","<p class='answer'>"+esc(d.antwort||"Keine Antwort möglich.")+"</p>");
+return karte("Ergebnis","Geprüfte Statistik","<p class='answer'>"+esc(d.antwort)+"</p>"+grafik(d)+
+(d.pruefhinweis?"<p class='note'>Prüfhinweis: "+esc(d.pruefhinweis)+"</p>":"")+
+"<p class='note'>Quelle: "+esc((d.quellen||[]).join(" und "))+"</p>"+
+(d.sql?"<details><summary>SQL-Abfrage ansehen</summary>"+pre(d.sql)+"</details>":""));
+}
+const form=document.getElementById("form"),knopf=document.getElementById("senden"),lo=document.getElementById("liveout");
+form.onsubmit=async e=>{
+e.preventDefault();
+knopf.disabled=true;knopf.textContent="Die Agenten arbeiten …";lo.innerHTML="";
+try{
+const r=await fetch(API+"/frage",{method:"POST",body:JSON.stringify({code:form.code.value,frage:form.frage.value})});
+const d=await r.json();
+lo.innerHTML=r.ok?zeige(d)+"<p class='note'>Noch "+Number(d.uebrig)+" Versuch(e).</p>":"<p class='answer'>"+esc(d.fehler)+"</p>";
+}catch{lo.innerHTML="<p class='answer'>Keine Verbindung. Bitte später noch einmal versuchen.</p>";}
+knopf.disabled=false;knopf.textContent="Auswerten";
+};
+fetch(API+"/modus").then(r=>r.json()).then(({modus})=>{
+if(modus!=="A"&&modus!=="B")return;
+document.getElementById("live").hidden=false;
+document.getElementById("tag").textContent="Live-Demo · alle Daten fiktiv";
+document.getElementById("qs-titel").textContent="Oder ein Beispiel ansehen (ohne Code)";
+}).catch(()=>{});
 </script>
 </body>
 </html>
